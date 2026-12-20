@@ -229,6 +229,16 @@ table.ce tr.ind td.lbl{padding-left:24px}
 table.t{font-size:13px} table.t td{padding:7px 8px} table.t th{padding:7px 8px}
 .hd{padding-bottom:10px;margin-bottom:12px} .hd h1{font-size:17px} .hd .s{font-size:12.5px} .hd .back,.hd .home{width:34px;height:34px}
 .page{padding:24px 22px 50px}
+
+.perbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.hd .perbar,.hhome .perbar{flex-basis:100%;order:10;margin-top:4px}
+.perbar .py{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 10px;font-weight:700;font-size:13px;cursor:pointer;outline:none}
+.perbar .pm{display:flex;flex-wrap:wrap;gap:3px;background:#fff;border:1px solid var(--line);border-radius:999px;padding:3px}
+.perbar .pm button{border:0;background:transparent;border-radius:999px;padding:5px 10px;font-size:12.5px;font-weight:600;color:var(--ink);cursor:pointer}
+.perbar .pm button:hover{background:#F2F0EA}
+.perbar .pm button.nd{color:var(--ink3);font-weight:500}
+.perbar .pm button.on{background:var(--side);color:#fff}
+.perbar .pdiv{width:1px;background:var(--line);margin:4px 2px}
 </style>
 </head>
 <body>
@@ -294,7 +304,8 @@ table.t{font-size:13px} table.t td{padding:7px 8px} table.t th{padding:7px 8px}
 const SB_URL='https://ncpncrwwyxiyjuszhfbf.supabase.co';
 const SB_KEY='sb_publishable_ZMWhWNii8D5f46v5HHetXw_pEQGJ2-h';
 const sb=supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,storageKey:'p1-registro-auth'}});
-const YEAR=2026, IVA_RIC=0.10, IVA_TRAIN=0, IVA_CAT=0.10;
+let YEAR=+(localStorage.getItem('p1-reg-year')||new Date().getFullYear()); if(YEAR<2026) YEAR=2026;
+const IVA_RIC=0.10, IVA_TRAIN=0, IVA_CAT=0.10;
 const MESI=['Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno','Luglio','Agosto','Settembre','Ottobre','Novembre','Dicembre'];
 const OBJ={mp:.28,ru:.31,sg:.18,mkt:.03,mol:.20};
 const MKT_VOCI=['Pubblicità generica (web, social, altro)','Spese commerciali'];
@@ -342,7 +353,7 @@ async function boot(){
   if(!S.locali.length){ $('page').innerHTML='<div class="card empty">Questo utente non è ancora collegato a nessun locale. Scrivi a Planet One.</div>'; return; }
   const sel=$('selLocale'); sel.innerHTML=S.locali.map(x=>`<option value="${x.id}">${esc(x.nome)}</option>`).join(''); sel.classList.toggle('hidden',S.locali.length<2);
   S.loc=S.locali.find(x=>x.id===localStorage.getItem('p1-reg-locale'))||S.locali[0]; sel.value=S.loc.id;
-  const now=new Date(); S.per=localStorage.getItem('p1-reg-per')||(now.getFullYear()===YEAR?iso(now).slice(0,7):'all');
+  const now=new Date(); S.per=localStorage.getItem('p1-reg-per')||(now.getFullYear()===YEAR?iso(now).slice(0,7):'all'); if(S.per!=='all'&&!S.per.startsWith(YEAR+'-')) S.per='all';
   await loadAll(); route();
 }
 $('fLogin').addEventListener('submit',async e=>{ e.preventDefault(); $('lErr').classList.add('hidden');
@@ -374,8 +385,13 @@ function route(){ if(!S.loc) return; const r=(location.hash||'#home').slice(1); 
   const P={home,cassa:pCassa,fatture:pFatture,pagamenti:pPagamenti,catering:pCatering,ricavi:pRicavi,bu:pBU,ind:()=>pInd(b),fornitori:pFornitori,forn:()=>pForn(b),persone:pPersone}[a]||home;
   $('page').className='page'; P(); window.scrollTo(0,0); }
 function setPer(v){ S.per=v; localStorage.setItem('p1-reg-per',v); route(); }
-function perSel(){ let o=`<option value="all" ${S.per==='all'?'selected':''}>Anno ${YEAR}</option>`; for(let m=0;m<12;m++){ const k=YEAR+'-'+String(m+1).padStart(2,'0'); o+=`<option value="${k}" ${k===S.per?'selected':''}>${MESI[m]} ${YEAR}</option>`; }
-  return `<label class="per"><span>Periodo</span><select onchange="setPer(this.value)">${o}</select></label>`; }
+async function setYear(y){ YEAR=+y; localStorage.setItem('p1-reg-year',y); S.per='all'; localStorage.setItem('p1-reg-per','all'); await loadAll(); route(); }
+function perSel(){
+  const has=new Set(); S.ch.forEach(r=>has.add(mKey(r.data))); S.us.forEach(r=>has.add(mKey(r.data))); S.pm.forEach(r=>has.add(r.mese.slice(0,7)));
+  const y0=2026, y1=Math.max(new Date().getFullYear()+1,YEAR); let yo=''; for(let y=y0;y<=y1;y++) yo+=`<option ${y===YEAR?'selected':''}>${y}</option>`;
+  let b=`<button class="${S.per==='all'?'on':''}" onclick="setPer('all')">Anno</button><span class="pdiv"></span>`;
+  for(let m=0;m<12;m++){ const k=YEAR+'-'+String(m+1).padStart(2,'0'); b+=`<button class="${k===S.per?'on':''} ${has.has(k)?'':'nd'}" onclick="setPer('${k}')" title="${MESI[m]} ${YEAR}${has.has(k)?'':' · nessun dato'}">${MESI[m].slice(0,3)}</button>`; }
+  return `<div class="perbar"><select class="py" onchange="setYear(this.value)">${yo}</select><div class="pm">${b}</div></div>`; }
 function hd(em,t,s,extra=''){ $('mTitle').textContent=t; return `<div class="hd"><button class="back" onclick="history.back()">‹</button><span class="em">${em}</span><div><h1>${t}</h1><div class="s">${s}</div></div><div class="sp"></div>${extra}<button class="home" onclick="go('home')">⌂</button></div>`; }
 
 /* ===== CALCOLI ===== */
