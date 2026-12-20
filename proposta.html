@@ -286,6 +286,7 @@ table.t{font-size:13px} table.t td{padding:7px 8px} table.t th{padding:7px 8px}
       <div class="subs">
         <button class="nav-sub" data-go="ricavi">Ricavi</button>
         <button class="nav-sub" data-go="bu">Food e Beverage</button>
+        <button class="nav-sub" data-go="servizi">Pranzo e cena</button>
         <button class="nav-sub" data-go="ind/mp">Materia prima</button>
         <button class="nav-sub" data-go="ind/ru">Personale</button>
         <button class="nav-sub" data-go="ind/sg">Spese generali</button>
@@ -388,7 +389,7 @@ function go(r){ if(location.hash==='#'+r) route(); else location.hash=r; }
 window.addEventListener('hashchange',route);
 function route(){ if(!S.loc) return; const r=(location.hash||'#home').slice(1); const [a,b]=r.split('/');
   document.querySelectorAll('[data-go]').forEach(x=>x.classList.toggle('active',x.dataset.go===r||(a==='forn'&&x.dataset.go==='fornitori')));
-  const P={home,cassa:pCassa,fatture:pFatture,pagamenti:pPagamenti,catering:pCatering,ricavi:pRicavi,bu:pBU,ind:()=>pInd(b),fornitori:pFornitori,forn:()=>pForn(b),persone:pPersone}[a]||home;
+  const P={home,cassa:pCassa,fatture:pFatture,pagamenti:pPagamenti,catering:pCatering,ricavi:pRicavi,bu:pBU,servizi:pServizi,ind:()=>pInd(b),fornitori:pFornitori,forn:()=>pForn(b),persone:pPersone}[a]||home;
   $('page').className='page'; P(); window.scrollTo(0,0); }
 function setPer(v){ S.per=v; localStorage.setItem('p1-reg-per',v); route(); }
 async function setYear(y){ YEAR=+y; localStorage.setItem('p1-reg-year',y); S.per='all'; localStorage.setItem('p1-reg-per','all'); await loadAll(); route(); }
@@ -568,6 +569,59 @@ function pBU(){
   <p class="muted" style="font-size:12px;margin-top:12px">Il catering conta nel Food. Personale: Cucina al Food, Bar al Beverage, Sala e Management divisi in proporzione ai ricavi. Il merchandising è compreso nella materia prima della sua business unit.</p>`;
 }
 
+
+/* ===== PRANZO E CENA ===== */
+function servizi(){
+  const per=S.ch.filter(r=>inPer(r.data)), div=per.filter(r=>r.food_pranzo!=null||r.bev_pranzo!=null);
+  // quote medie del periodo sui giorni divisi (per stimare i giorni non divisi)
+  let sF=0,sB=0,tF=0,tB=0; div.forEach(r=>{ sF+=+r.food_pranzo||0; sB+=+r.bev_pranzo||0; tF+=+r.food+ +r.altro; tB+=+r.beverage; });
+  const qF=tF?sF/tF:NaN, qB=tB?sB/tB:NaN;
+  const o={P:{food:0,bev:0,cop:0,giorni:0},C:{food:0,bev:0,cop:0,giorni:0},stim:0,catRic:0};
+  const wd=Array.from({length:7},()=>({n:0,P:0,C:0,cP:0,cC:0}));
+  per.forEach(r=>{ const f=+r.food+ +r.altro, b=+r.beverage, V=f+b; const inc=+r.totale_incassato, t=Math.min(+r.di_cui_training,inc); const ric=(inc-t)/(1+IVA_RIC)+t/(1+IVA_TRAIN); if(!V) return;
+    let fp,bp; const isDiv=r.food_pranzo!=null||r.bev_pranzo!=null;
+    if(isDiv){ fp=+r.food_pranzo||0; bp=+r.bev_pranzo||0; } else { if(!isFinite(qF)&&!isFinite(qB)) return; fp=f*(qF||0); bp=b*(qB||0); o.stim+=ric; }
+    const pF=ric*fp/V, pB=ric*bp/V, cF=ric*(f-fp)/V, cB=ric*(b-bp)/V;
+    o.P.food+=pF; o.P.bev+=pB; o.C.food+=cF; o.C.bev+=cB;
+    if(isDiv){ o.P.giorni++; o.C.giorni++; const w=new Date(r.data+'T12:00').getDay(); wd[w].n++; wd[w].P+=pF+pB; wd[w].C+=cF+cB;
+      if(r.coperti!=null){ const cp=+r.coperti_pranzo||0, cc=+r.coperti-cp; o.P.cop+=cp; o.C.cop+=cc; wd[w].cP+=cp; wd[w].cC+=cc; o.P.copD=(o.P.copD||0)+(pF+pB); o.C.copD=(o.C.copD||0)+(cF+cB); } } });
+  const M=monthly(), a=agg(M); o.catRic=a.cat;
+  ['P','C'].forEach(k=>{ const x=o[k]; x.ric=x.food+x.bev; });
+  const ricF=o.P.food+o.C.food+a.cat, ricB=o.P.bev+o.C.bev, ricT=o.P.ric+o.C.ric+a.cat;
+  ['P','C'].forEach(k=>{ const x=o[k]; x.mp=(ricF?a.mpF*x.food/ricF:0)+(ricB?a.mpB*x.bev/ricB:0); x.sg=ricT?(a.sg+a.mkt)*x.ric/ricT:0; x.ru=0; });
+  // personale per turno
+  const shP=o.P.ric+o.C.ric?o.P.ric/(o.P.ric+o.C.ric):.5; let ruNon=0;
+  S.pm.filter(r=>inPer(r.mese)).forEach(r=>{ const v=+r.costo_lordo+ +r.extra+ +r.merchandising, p=persById(r.persona_id); const t=p?(p.turno||'Entrambi'):null;
+    if(t==='Pranzo') o.P.ru+=v; else if(t==='Cena') o.C.ru+=v; else if(t==='Entrambi'){ o.P.ru+=v/2; o.C.ru+=v/2; } else { o.P.ru+=v*shP; o.C.ru+=v*(1-shP); ruNon+=v; } });
+  ['P','C'].forEach(k=>{ const x=o[k]; x.mol=x.ric-x.mp-x.ru-x.sg; });
+  return {o,div:div.length,tot:per.length,wd,ruNon};
+}
+function pServizi(){
+  const {o,div,tot,wd,ruNon}=servizi(); const P=o.P,C=o.C, T=P.ric+C.ric;
+  $('page').className='page wide';
+  const col=(k,n,c,x)=>{ const sm=x.cop?x.copD/x.cop:NaN; return `<div class="card"><h3><i class="dot" style="background:${c}"></i>${n}</h3><div class="sub2" style="margin-bottom:10px">${pc(ratio(x.ric,T))} dei ricavi di pranzo e cena</div>
+    <div class="kv"><span>Ricavi</span><b>${eur0(x.ric)}</b></div>
+    <div class="kv"><span>Food · Beverage</span><b>${pc(ratio(x.food,x.ric))} · ${pc(ratio(x.bev,x.ric))}</b></div>
+    <div class="kv"><span>Coperti</span><b>${x.cop||'—'}</b></div>
+    <div class="kv"><span>Spesa media a coperto</span><b>${isFinite(sm)?eur(sm):'—'}</b></div>
+    <div class="kv"><span>Materia prima</span><b>${eur0(x.mp)} <span class="chip ${ratio(x.mp,x.ric)<=OBJ.mp?'ok':'bad'}">${pc(ratio(x.mp,x.ric))}</span></b></div>
+    <div class="kv"><span>Personale</span><b>${eur0(x.ru)} <span class="chip ${ratio(x.ru,x.ric)<=OBJ.ru?'ok':'bad'}">${pc(ratio(x.ru,x.ric))}</span></b></div>
+    <div class="kv"><span>Spese generali e marketing</span><b>${eur0(x.sg)} <span class="sub2">${pc(ratio(x.sg,x.ric))}</span></b></div>
+    <div class="kv"><span><b>Margine del servizio</b></span><b style="color:${x.mol>=0?'var(--ok)':'var(--bad)'}">${eur0(x.mol)} <span class="chip ${ratio(x.mol,x.ric)>=OBJ.mol?'ok':'bad'}">${pc(ratio(x.mol,x.ric))}</span></b></div></div>`; };
+  const better=ratio(P.mol,P.ric)>ratio(C.mol,C.ric)?['Il pranzo',P,'la cena',C]:['La cena',C,'il pranzo',P];
+  const gg=['Domenica','Lunedì','Martedì','Mercoledì','Giovedì','Venerdì','Sabato'], ord=[1,2,3,4,5,6,0];
+  $('page').innerHTML=hd('🍽️','Pranzo e cena','I due servizi a confronto: ricavi, coperti e margine.',perSel())+
+  (div?`<div class="card hero"><div class="split" style="margin-top:0"><i style="width:${ratio(P.ric,T)*100||0}%;background:#F2B26B"></i><i style="width:${ratio(C.ric,T)*100||0}%;background:#2C3139"></i></div>
+    <div class="legend"><span><i class="dot" style="background:#F2B26B"></i>Pranzo ${eur0(P.ric)}</span><span><i class="dot" style="background:#2C3139"></i>Cena ${eur0(C.ric)}</span></div>
+    <div class="say" style="margin-top:12px">${isFinite(ratio(P.mol,P.ric))?`<b>${better[0]}</b> rende di più: margine del <b>${pc(ratio(better[1].mol,better[1].ric))}</b> contro il ${pc(ratio(better[3].mol,better[3].ric))} del${better[2]==='la cena'?'la cena':' pranzo'}.`:''} Divisione registrata per <b>${div} giorni su ${tot}</b>${o.stim?`; per gli altri ${eur0(o.stim)} di ricavi la divisione è stimata con la media del periodo`:''}.</div></div>
+  <div class="label">${mLab(S.per)}</div><div class="bu">${col('P','Pranzo','#F2B26B',P)}${col('C','Cena','#2C3139',C)}</div>
+  <div class="label">Per giorno della settimana · media per giorno</div>
+  <div class="card scroll"><table class="t"><tr><th>Giorno</th><th class="n">Giorni</th><th class="n">Ricavi pranzo</th><th class="n">Coperti pranzo</th><th class="n">Ricavi cena</th><th class="n">Coperti cena</th></tr>
+  ${ord.filter(i=>wd[i].n).map(i=>{const w=wd[i];return `<tr><td>${gg[i]}</td><td class="n">${w.n}</td><td class="n">${eur0(w.P/w.n)}</td><td class="n">${nf(w.cP/w.n,1)}</td><td class="n">${eur0(w.C/w.n)}</td><td class="n">${nf(w.cC/w.n,1)}</td></tr>`}).join('')}</table></div>`
+  :`<div class="card empty">Nel periodo non ci sono ancora giorni con la divisione pranzo/cena. Si registra nella <a class="lnk" onclick="go('cassa')">Cassa del giorno</a>, riga «di cui Pranzo».</div>`)+
+  `<p class="muted" style="font-size:12px;margin-top:12px">Ricavi IVA esclusa, catering escluso. Materia prima divisa sui ricavi Food e Beverage di ciascun servizio (e del catering); spese generali e marketing sui ricavi. Personale per turno: solo pranzo, solo cena, entrambi 50/50${ruNon?`; ${eur0(ruNon)} pagati a nomi senza turno divisi sui ricavi`:''}. Spesa media a coperto sui giorni con i coperti registrati.</p>`;
+}
+
 /* ===== FORNITORI ===== */
 let fQ='';
 function catOpts(sel){ const g=new Map(); S.cat.forEach(c=>{ if(!g.has(c.area)) g.set(c.area,[]); g.get(c.area).push(c); }); return '<option value="">— scegli —</option>'+[...g.entries()].map(([a,l])=>`<optgroup label="${esc(a)}">${l.map(c=>`<option value="${c.id}" ${c.id===sel?'selected':''}>${esc(c.nome)}</option>`).join('')}</optgroup>`).join(''); }
@@ -607,16 +661,16 @@ function pPersone(){
   $('page').innerHTML=hd('👥','Persone','Chi lavora nel locale, il reparto e quanto costa.',perSel())+
   `<div class="card hero"><div class="row2"><div><div class="big">${eur0(tot)}</div><div class="sm">costo del personale · ${mLab(S.per)}</div></div><div><div class="alt">${S.pers.filter(p=>p.attivo).length}</div><div class="sm">persone attive</div></div></div></div>
   <div class="label" id="peLbl">Aggiungi una persona</div>
-  <div class="card fcard"><div class="fl" style="grid-template-columns:1.6fr 1.2fr 1fr 1fr auto"><label class="f">Nome e cognome<input class="in" id="npN"></label><label class="f">Ruolo<input class="in" id="npR" placeholder="aiuto cuoco"></label><label class="f">Reparto<select class="in" id="npP">${reps.map(r=>`<option>${r}</option>`).join('')}</select></label><label class="f">Stato<select class="in" id="npA"><option value="1">Lavora qui</option><option value="0">Non c'è più</option></select></label>
+  <div class="card fcard"><div class="fl" style="grid-template-columns:1.6fr 1.2fr 1fr 1fr 1.1fr auto"><label class="f">Nome e cognome<input class="in" id="npN"></label><label class="f">Ruolo<input class="in" id="npR" placeholder="aiuto cuoco"></label><label class="f">Reparto<select class="in" id="npP">${reps.map(r=>`<option>${r}</option>`).join('')}</select></label><label class="f">Stato<select class="in" id="npA"><option value="1">Lavora qui</option><option value="0">Non c'è più</option></select></label><label class="f" title="Serve a dividere il costo fra pranzo e cena">Turno<select class="in" id="npT"><option value="">— scegli —</option><option value="Pranzo">Solo pranzo</option><option value="Cena">Solo cena</option><option value="Entrambi">Entrambi (50/50)</option></select></label>
   <div class="fbtn"><button class="btn or sm" id="npSave" onclick="salvaPers()">Aggiungi</button><button class="btn ghost sm hidden" id="npNew" onclick="S.edit.pe=null;pPersone()">Annulla</button></div></div></div>
   ${reps.map(rp=>{ const l=S.pers.filter(p=>p.reparto===rp); if(!l.length) return ''; const s=l.reduce((a,p)=>a+(cost.get(p.id)||0),0);
-    return `<div class="label">${rp} · ${eur0(s)}</div><div class="card scroll"><table class="t">${l.map(p=>`<tr class="click" style="${p.attivo?'':'opacity:.5'}" onclick="editPers('${p.id}')"><td><b>${esc(p.nome)}</b><div class="sub2">${esc(p.ruolo||'')}${p.attivo?'':' · non c\'è più'}</div></td><td class="n">${cost.get(p.id)?eur(cost.get(p.id)):'<span class="muted">—</span>'}</td></tr>`).join('')}</table></div>`; }).join('')}
+    return `<div class="label">${rp} · ${eur0(s)}</div><div class="card scroll"><table class="t">${l.map(p=>`<tr class="click" style="${p.attivo?'':'opacity:.5'}" onclick="editPers('${p.id}')"><td><b>${esc(p.nome)}</b><div class="sub2">${esc(p.ruolo||'')}${p.ruolo?' · ':''}${({Pranzo:'solo pranzo',Cena:'solo cena',Entrambi:'pranzo e cena'})[p.turno||'Entrambi']}${p.attivo?'':' · non c\'è più'}</div></td><td class="n">${cost.get(p.id)?eur(cost.get(p.id)):'<span class="muted">—</span>'}</td></tr>`).join('')}</table></div>`; }).join('')}
   ${senza.length?`<div class="label">Pagamenti a nomi non in elenco</div><div class="card scroll"><table class="t">${senza.map(([k,v])=>`<tr class="click" onclick="$('npN').value='${esc(k.slice(2))}';$('npN').focus();window.scrollTo({top:0,behavior:'smooth'})"><td>${esc(k.slice(2))}<div class="sub2">tocca per aggiungerlo all'elenco con il suo reparto</div></td><td class="n">${eur(v)}</td></tr>`).join('')}</table></div>`:''}`;
-  if(S.edit.pe) editPers(S.edit.pe);
+  $('npT').value=''; if(S.edit.pe) editPers(S.edit.pe);
 }
-function editPers(id){ const p=persById(id); S.edit.pe=id; $('npN').value=p.nome; $('npR').value=p.ruolo||''; $('npP').value=p.reparto; $('npA').value=p.attivo?'1':'0'; $('npSave').textContent='Salva'; $('peLbl').textContent='Modifica '+p.nome; $('npNew').classList.remove('hidden'); window.scrollTo({top:0,behavior:'smooth'}); }
-async function salvaPers(){ const nome=$('npN').value.trim(); if(!nome) return toast('Scrivi nome e cognome',true);
-  const row={nome,ruolo:$('npR').value.trim()||null,reparto:$('npP').value,attivo:$('npA').value==='1'};
+function editPers(id){ const p=persById(id); S.edit.pe=id; $('npN').value=p.nome; $('npR').value=p.ruolo||''; $('npP').value=p.reparto; $('npA').value=p.attivo?'1':'0'; $('npT').value=p.turno||'Entrambi'; $('npSave').textContent='Salva'; $('peLbl').textContent='Modifica '+p.nome; $('npNew').classList.remove('hidden'); window.scrollTo({top:0,behavior:'smooth'}); }
+async function salvaPers(){ const nome=$('npN').value.trim(); if(!nome) return toast('Scrivi nome e cognome',true); if(!$('npT').value) return toast('Scegli il turno: solo pranzo, solo cena o entrambi',true);
+  const row={nome,ruolo:$('npR').value.trim()||null,reparto:$('npP').value,attivo:$('npA').value==='1',turno:$('npT').value};
   if(S.edit.pe){ const d=await q(sb.from('reg_persone').update(row).eq('id',S.edit.pe).select().single()); Object.assign(persById(S.edit.pe),d); S.edit.pe=null; toast('Salvato'); }
   else { if(S.pers.some(p=>p.nome.toLowerCase()===nome.toLowerCase())) return toast('Questa persona c\'è già',true);
     const d=await q(sb.from('reg_persone').insert({...row,locale_id:S.loc.id}).select().single()); S.pers.push(d); S.pers.sort((a,b)=>a.nome.localeCompare(b.nome));
@@ -637,27 +691,44 @@ function pCassa(){
       <div class="fl" style="grid-template-columns:repeat(5,minmax(0,1fr)) minmax(0,1.1fr)">${m('food','Food','Totale Food di Quenta','food')}${m('beverage','Beverage','Totale Beverage di Quenta','bev')}${m('altro','Altro / Menu fisso','La voce «Altro» di Quenta')}${m('coperto','Coperto','Prodotti senza categoria')}${m('sconti','Sconti','Totale sconti: si sottrae')}<div class="totc"><span>Totale cassa</span><b id="cTotCassa">0,00</b></div></div></div>
     <div class="frow"><div class="rl"><b>Incassato</b><span>Quenta · Pagamenti → Dettaglio, totale per metodo</span></div>
       <div class="fl" style="grid-template-columns:repeat(5,minmax(0,1fr)) minmax(0,1.1fr)">${m('contanti','Contanti')}${m('pos','POS e carte')}${m('satispay','Satispay')}${m('ticket','Ticket')}${m('di_cui_training','di cui Training','Preconto: già compreso nei pagamenti accanto','tr')}<div class="totc"><span>Totale incassato</span><b id="cTotInc">0,00</b></div></div></div>
+    <div class="frow"><div class="rl"><b>di cui Pranzo</b><span>Quenta · Filtri → Fascia oraria 06:00–17:00. La cena si calcola da sola</span></div>
+      <div class="fl" style="grid-template-columns:repeat(4,minmax(0,1fr)) minmax(0,1fr) minmax(0,1.1fr)">
+        <label class="f food" title="Food della fascia Pranzo">Food pranzo<input class="in money" id="pFp" inputmode="decimal" placeholder="—"></label>
+        <label class="f bev" title="Beverage della fascia Pranzo">Beverage pranzo<input class="in money" id="pBp" inputmode="decimal" placeholder="—"></label>
+        <label class="f" title="Coperti della fascia Pranzo">Coperti pranzo<input class="in money" id="pCp" inputmode="numeric" placeholder="—"></label>
+        <label class="f" title="Coperti di tutta la giornata">Coperti totali<input class="in money" id="pCt" inputmode="numeric" placeholder="—"></label>
+        <div class="totc"><span>Cena</span><b id="cCenaV">—</b></div><div class="totc"><span>Coperti cena</span><b id="cCenaC">—</b></div></div></div>
     <div class="fl2"><div id="cCheck" class="check sm warn"></div><input class="in" id="cNote" placeholder="Note del titolare"><button class="btn or sm" id="cSave">Salva</button><button class="btn danger sm hidden" id="cDel">Elimina</button></div>
     <div class="muted" id="cStamp" style="font-size:11.5px;margin-top:6px"></div>
   </div>
   <div class="row" style="margin:18px 0 8px"><div class="label" style="margin:0">Chiusure</div><div class="sp"></div>${perSel()}</div><div class="card scroll"><table class="t" id="cList"></table></div>`;
-  document.querySelectorAll('[data-k]').forEach(i=>i.addEventListener('input',cCalc));
+  document.querySelectorAll('[data-k],#pFp,#pBp,#pCp,#pCt').forEach(i=>i.addEventListener('input',cCalc));
   $('cData').onchange=()=>{ S.edit.cData=$('cData').value; cLoad(); }; $('cSave').onclick=cSave; $('cDel').onclick=cDel; cLoad(); cList();
 }
 const cIn=k=>document.querySelector(`[data-k="${k}"]`);
 function cVals(){ const o={}; let bad=false; CK.forEach(k=>{ const v=pn(cIn(k).value); if(Number.isNaN(v)) bad=true; o[k]=v==null||Number.isNaN(v)?0:v; }); o._bad=bad; return o; }
 function cCalc(){ const v=cVals(); const cassa=r2(v.food+v.beverage+v.altro+v.coperto-v.sconti), inc=r2(v.contanti+v.pos+v.satispay+v.ticket), diff=r2(inc-cassa);
   $('cTotCassa').textContent=nf(cassa,2); $('cTotInc').textContent=nf(inc,2);
+  const fp=pn($('pFp').value), bp=pn($('pBp').value), cp=pn($('pCp').value), ct=pn($('pCt').value); let pBad=false;
+  if(fp!=null||bp!=null){ const cv=(v.food+v.altro-(fp||0))+(v.beverage-(bp||0)); $('cCenaV').textContent=nf(cv,2); if(cv<-0.005||(fp||0)>v.food+v.altro+.005||(bp||0)>v.beverage+.005) pBad=true; } else $('cCenaV').textContent='—';
+  if(ct!=null){ const cc=ct-(cp||0); $('cCenaC').textContent=String(cc); if(cc<0) pBad=true; } else $('cCenaC').textContent='—';
+  [$('pFp'),$('pBp'),$('pCp'),$('pCt')].forEach(i=>i.classList.toggle('err',pBad||Number.isNaN(pn(i.value))));
   let c='warn',i='?',t='Inserisci i numeri della serata',d='Il controllo si aggiorna mentre scrivi.';
   if(v._bad){c='bad';i='!';t='C\'è un importo scritto male';d='Solo numeri, con la virgola per i centesimi (es. 1282,45).';}
   else if(v.di_cui_training>inc+.005){c='bad';i='!';t='Il training supera l\'incassato';d='«di cui Training» è una parte dei pagamenti, non può essere più grande del totale.';}
   else if(cassa||inc){ if(Math.abs(diff)<=.5){c='ok';i='✓';t='La cassa quadra';d='Totale cassa e totale incassato coincidono.';} else if(diff>0){c='warn';i='+';t='Incassati '+eur(diff)+' in più della cassa';d='Un catering incassato o un importo scritto due volte? Spiegalo nelle note.';} else {c='bad';i='−';t='Mancano '+eur(-diff)+' rispetto alla cassa';d='Ricontrolla i pagamenti per metodo su Quenta (Pagamenti → Dettaglio).';} }
   $('cCheck').className='check sm '+c; $('cCheck').title=d; $('cCheck').innerHTML=`<div class="ico">${i}</div><div class="t">${t}</div>`; }
 function cLoad(){ const d=$('cData').value; const r=S.ch.find(x=>x.data===d); S.edit.c=r||null;
-  CK.forEach(k=>cIn(k).value=r?fmtIn(+r[k]):''); $('cNote').value=r?.note||''; document.querySelectorAll('.money').forEach(i=>i.classList.remove('err'));
+  CK.forEach(k=>cIn(k).value=r?fmtIn(+r[k]):''); $('cNote').value=r?.note||'';
+  $('pFp').value=r&&r.food_pranzo!=null?fmtIn(+r.food_pranzo)||'0':''; $('pBp').value=r&&r.bev_pranzo!=null?fmtIn(+r.bev_pranzo)||'0':''; $('pCp').value=r&&r.coperti_pranzo!=null?r.coperti_pranzo:''; $('pCt').value=r&&r.coperti!=null?r.coperti:''; document.querySelectorAll('.money').forEach(i=>i.classList.remove('err'));
   $('cDel').classList.toggle('hidden',!r); $('cStamp').textContent=r?'Salvata · ultima modifica '+new Date(r.updated_at).toLocaleString('it-IT',{dateStyle:'short',timeStyle:'short'}):giorno(d)+' '+dItY(d)+' · non ancora salvata'; cCalc(); }
 async function cSave(){ const v=cVals(); if(v._bad) return toast('Correggi gli importi in rosso',true); if(v.di_cui_training>v.contanti+v.pos+v.satispay+v.ticket+.005) return toast('Il training supera l\'incassato',true);
   const row={locale_id:S.loc.id,data:$('cData').value,note:$('cNote').value.trim()||null}; CK.forEach(k=>row[k]=r2(v[k]));
+  const fp=pn($('pFp').value), bp=pn($('pBp').value), cp=pn($('pCp').value), ct=pn($('pCt').value);
+  if([fp,bp,cp,ct].some(Number.isNaN)) return toast('Correggi i numeri del pranzo',true);
+  if((fp||0)>v.food+v.altro+.005||(bp||0)>v.beverage+.005) return toast('Il pranzo supera il totale della giornata',true);
+  if(ct!=null&&cp!=null&&cp>ct) return toast('I coperti del pranzo superano i coperti totali',true);
+  row.food_pranzo=fp==null?(bp==null?null:0):r2(fp); row.bev_pranzo=bp==null?(fp==null?null:0):r2(bp); row.coperti_pranzo=cp==null?null:Math.round(cp); row.coperti=ct==null?null:Math.round(ct);
   const d=await q(sb.from('reg_chiusure').upsert(row,{onConflict:'locale_id,data'}).select().single()); S.ch=S.ch.filter(x=>x.data!==d.data).concat(d).sort((a,b)=>a.data<b.data?-1:1); toast('Chiusura del '+dIt(d.data)+' salvata'); cLoad(); cList(); }
 async function cDel(){ const r=S.edit.c; if(!r||!confirm('Eliminare la chiusura del '+dItY(r.data)+'?')) return; await q(sb.from('reg_chiusure').delete().eq('id',r.id)); S.ch=S.ch.filter(x=>x.id!==r.id); toast('Chiusura eliminata'); cLoad(); cList(); }
 function pickDay(d){ S.edit.cData=d; $('cData').value=d; cLoad(); window.scrollTo({top:0,behavior:'smooth'}); }
