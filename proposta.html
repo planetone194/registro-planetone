@@ -239,6 +239,12 @@ table.t{font-size:13px} table.t td{padding:7px 8px} table.t th{padding:7px 8px}
 .perbar .pm button.nd{color:var(--ink3);font-weight:500}
 .perbar .pm button.on{background:var(--side);color:#fff}
 .perbar .pdiv{width:1px;background:var(--line);margin:4px 2px}
+
+.frow{display:grid;grid-template-columns:170px minmax(0,1fr);gap:14px;align-items:end;padding:8px 0;border-bottom:1px solid #F0EEE8}
+.frow .rl b{display:block;font-size:13.5px}
+.frow .rl span{display:block;font-size:11px;color:var(--ink2);line-height:1.3;margin-top:2px}
+.fcard .fl{gap:10px 12px}
+@media (max-width:900px){.frow{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -627,15 +633,11 @@ function pCassa(){
   $('page').className='page wide';
   $('page').innerHTML=hd('🧾','Cassa del giorno','I numeri di Quenta della giornata: venduto e pagamenti per metodo.',`<input class="in" type="date" id="cData" value="${d0}" style="width:auto">`)+
   `<div class="card fcard">
-    <div class="fl cassa">
-      <div class="gh" style="grid-column:1/7">Venduto <span>· Quenta, Venduto diviso per tipo e Sconti</span></div><div></div>
-      <div class="gh" style="grid-column:8/14">Incassato <span>· Quenta, Pagamenti → Dettaglio (totale per metodo)</span></div>
-      ${m('food','Food','Totale Food di Quenta','food')}${m('beverage','Beverage','Totale Beverage di Quenta','bev')}${m('altro','Altro','La voce «Altro» di Quenta (es. Menu fisso)')}${m('coperto','Coperto','Prodotti senza categoria')}${m('sconti','Sconti','Totale sconti: si sottrae')}
-      <div class="totc"><span>Totale cassa</span><b id="cTotCassa">0,00</b></div><div class="vsep"></div>
-      ${m('contanti','Contanti')}${m('pos','POS e carte')}${m('satispay','Satispay')}${m('ticket','Ticket')}${m('di_cui_training','Training','di cui Training (preconto): già compreso nei pagamenti accanto','tr')}
-      <div class="totc"><span>Incassato</span><b id="cTotInc">0,00</b></div>
-    </div>
-    <div class="fl2"><div id="cCheck" class="check sm warn"></div><input class="in" id="cNote" placeholder="Note (es. catering battuto in cassa)"><button class="btn or sm" id="cSave">Salva</button><button class="btn danger sm hidden" id="cDel">Elimina</button></div>
+    <div class="frow"><div class="rl"><b>Venduto</b><span>Quenta · Venduto diviso per tipo e Sconti</span></div>
+      <div class="fl" style="grid-template-columns:repeat(5,minmax(0,1fr)) minmax(0,1.1fr)">${m('food','Food','Totale Food di Quenta','food')}${m('beverage','Beverage','Totale Beverage di Quenta','bev')}${m('altro','Altro / Menu fisso','La voce «Altro» di Quenta')}${m('coperto','Coperto','Prodotti senza categoria')}${m('sconti','Sconti','Totale sconti: si sottrae')}<div class="totc"><span>Totale cassa</span><b id="cTotCassa">0,00</b></div></div></div>
+    <div class="frow"><div class="rl"><b>Incassato</b><span>Quenta · Pagamenti → Dettaglio, totale per metodo</span></div>
+      <div class="fl" style="grid-template-columns:repeat(5,minmax(0,1fr)) minmax(0,1.1fr)">${m('contanti','Contanti')}${m('pos','POS e carte')}${m('satispay','Satispay')}${m('ticket','Ticket')}${m('di_cui_training','di cui Training','Preconto: già compreso nei pagamenti accanto','tr')}<div class="totc"><span>Totale incassato</span><b id="cTotInc">0,00</b></div></div></div>
+    <div class="fl2"><div id="cCheck" class="check sm warn"></div><input class="in" id="cNote" placeholder="Note del titolare"><button class="btn or sm" id="cSave">Salva</button><button class="btn danger sm hidden" id="cDel">Elimina</button></div>
     <div class="muted" id="cStamp" style="font-size:11.5px;margin-top:6px"></div>
   </div>
   <div class="row" style="margin:18px 0 8px"><div class="label" style="margin:0">Chiusure</div><div class="sp"></div>${perSel()}</div><div class="card scroll"><table class="t" id="cList"></table></div>`;
@@ -669,17 +671,18 @@ function pFatture(){
   $('page').className='page wide';
   $('page').innerHTML=hd('📑','Fatture e spese','Una riga per ogni fattura o spesa.',perSel())+
   `<div class="card fcard"><div class="row" style="margin-bottom:8px"><b id="uTitle" class="ft">Nuova fattura</b><span class="muted" style="font-size:12px">Importi IVA compresa · l'imponibile si calcola da solo</span><div class="sp"></div><button class="btn ghost sm hidden" id="uNew">+ Nuova</button></div>
-  <div class="fl" style="grid-template-columns:1.2fr .75fr 1.5fr 1.45fr .9fr .9fr 1.2fr 1.2fr 1fr auto">
-   <label class="f">Data<input class="in" type="date" id="uData"></label>
+  <div class="fl" style="grid-template-columns:1fr .8fr 1.7fr 1.6fr 1fr 1fr">
+   <label class="f">Data fattura<input class="in" type="date" id="uData"></label>
    <label class="f">N. fattura<input class="in" id="uNum" placeholder="2703"></label>
    <label class="f" title="Dalla rubrica: la categoria si imposta da sola">Fornitore<input class="in" id="uForn" list="dlForn" autocomplete="off" placeholder="Metro Srl"></label>
    <label class="f">Cosa è<select class="in" id="uCat">${catOpts()}</select></label>
-   <label class="f">Importo<input class="in money" id="uLordo" inputmode="decimal" placeholder="0,00"></label>
-   <label class="f"><span id="uImpHint" style="display:none"></span>Imponibile<input class="in money" id="uImp" inputmode="decimal" placeholder="auto"></label>
+   <label class="f" title="Importo IVA compresa">Importo lordo<input class="in money" id="uLordo" inputmode="decimal" placeholder="0,00"></label>
+   <label class="f"><span id="uImpHint" style="display:none"></span>Imponibile<input class="in money" id="uImp" inputmode="decimal" placeholder="auto"></label></div>
+  <div class="fl" style="grid-template-columns:1fr 1fr 3.4fr auto;margin-top:10px">
    <label class="f">Scadenza<input class="in" type="date" id="uScad"></label>
    <label class="f">Pagata il<input class="in" type="date" id="uPag"></label>
-   <label class="f">Note<input class="in" id="uNote"></label>
-   <div class="fbtn"><button class="btn or sm" id="uSave">Salva</button><button class="btn danger sm hidden" id="uDel">✕</button></div></div>
+   <label class="f">Note del titolare<input class="in" id="uNote"></label>
+   <div class="fbtn"><button class="btn or sm" id="uSave">Salva la fattura</button><button class="btn danger sm hidden" id="uDel">Elimina</button></div></div>
   <datalist id="dlForn">${S.forn.map(f=>`<option value="${esc(f.nome)}">`).join('')}</datalist></div>
   <div class="row" style="margin:18px 0 8px"><div class="label" style="margin:0">Fatture · ${mLab(S.per)}</div><div class="sp"></div><div class="seg" id="uFiltri"></div></div>
   <div class="card scroll"><table class="t" id="uList"></table></div>`;
@@ -718,38 +721,40 @@ function pPagamenti(){
   const mesi=Array.from({length:12},(_,m)=>YEAR+'-'+String(m+1).padStart(2,'0')), att=S.pers.filter(p=>p.attivo);
   $('page').innerHTML=hd('👨‍🍳','Pagamenti del personale','Una riga per ogni pagamento.',perSel())+
   `<div class="card fcard"><div class="row" style="margin-bottom:8px"><b id="pTitle" class="ft">Nuovo pagamento</b><span class="muted" style="font-size:12px">Lo stipendio, anche con bonifico, va in «Costo lordo»</span><div class="sp"></div><button class="btn ghost sm hidden" id="pNew">+ Nuovo</button><button class="btn ghost sm" onclick="go('persone')">Persone ›</button></div>
-  <div class="fl" style="grid-template-columns:1.1fr 1.6fr .95fr .95fr .95fr 1.1fr 1.4fr auto">
-   <label class="f">Mese<select class="in" id="pMeseF">${mesi.map(k=>`<option value="${k}">${mLab(k)}</option>`).join('')}</select></label>
+  <div class="fl" style="grid-template-columns:1.1fr 1fr 2fr 1.2fr">
+   <label class="f">Mese di riferimento<select class="in" id="pMeseF">${mesi.map(k=>`<option value="${k}">${mLab(k)}</option>`).join('')}</select></label>
+   <label class="f">Data del pagamento<input class="in" type="date" id="pData"></label>
    <label class="f">Persona<select class="in" id="pPers"><option value="">— scegli —</option>${['Cucina','Sala','Bar','Management'].map(r=>{const l=att.filter(p=>p.reparto===r);return l.length?`<optgroup label="${r}">${l.map(p=>`<option value="${p.id}">${esc(p.nome)}</option>`).join('')}</optgroup>`:''}).join('')}<option value="__altro">Altro (scrivi il nome)…</option></select><input class="in hidden" id="pAltro" placeholder="Nome, es. Extra cucina" style="margin-top:4px"></label>
+   <label class="f">Stato<select class="in" id="pStato"><option>Pagato</option><option>Pagato con bonifico</option><option>Da pagare</option></select></label></div>
+  <div class="fl" style="grid-template-columns:1fr 1fr 1fr 2.4fr auto;margin-top:10px">
    <label class="f" title="Dal consulente del lavoro">Costo lordo<input class="in money" id="pCL" inputmode="decimal" placeholder="0,00"></label>
-   <label class="f">Extra contanti<input class="in money" id="pEx" inputmode="decimal" placeholder="0,00"></label>
-   <label class="f">Merchandising<input class="in money" id="pMe" inputmode="decimal" placeholder="0,00"></label>
-   <label class="f">Stato<select class="in" id="pStato"><option>Pagato</option><option>Pagato con bonifico</option><option>Da pagare</option></select></label>
-   <label class="f">Note<input class="in" id="pNote" placeholder="data del pagamento"></label>
-   <div class="fbtn"><button class="btn or sm" id="pSave">Salva</button><button class="btn danger sm hidden" id="pDel">✕</button></div></div><span id="pAltroW" class="hidden"></span></div>
+   <label class="f">Extra in contanti<input class="in money" id="pEx" inputmode="decimal" placeholder="0,00"></label>
+   <label class="f" title="Merchandising pagato in contanti">Merchandising<input class="in money" id="pMe" inputmode="decimal" placeholder="0,00"></label>
+   <label class="f">Note del titolare<input class="in" id="pNote"></label>
+   <div class="fbtn"><button class="btn or sm" id="pSave">Salva</button><button class="btn danger sm hidden" id="pDel">Elimina</button></div></div><span id="pAltroW" class="hidden"></span></div>
   <div class="label">Pagamenti · ${mLab(S.per)}</div><div class="card scroll"><table class="t" id="pList"></table></div>`;
   $('pPers').onchange=()=>$('pAltro').classList.toggle('hidden',$('pPers').value!=='__altro');
   $('pNew').onclick=pReset; $('pSave').onclick=pSave; $('pDel').onclick=pDel;
   $('pList').onclick=e=>{ const tr=e.target.closest('tr[data-id]'); if(tr) pEdit(S.pm.find(x=>x.id===tr.dataset.id)); };
   pReset(); pList();
 }
-function pReset(){ S.edit.p=null; ['pCL','pEx','pMe','pNote','pAltro'].forEach(i=>$(i).value=''); $('pPers').value=''; $('pAltro').classList.add('hidden'); $('pStato').value='Pagato';
+function pReset(){ S.edit.p=null; ['pCL','pEx','pMe','pNote','pAltro','pData'].forEach(i=>$(i).value=''); $('pPers').value=''; $('pAltro').classList.add('hidden'); $('pStato').value='Pagato';
   $('pMeseF').value=S.per!=='all'?S.per:iso(new Date()).slice(0,7); $('pTitle').textContent='Nuovo pagamento'; $('pNew').classList.add('hidden'); $('pDel').classList.add('hidden'); }
 function pEdit(r){ S.edit.p=r; $('pMeseF').value=r.mese.slice(0,7); if(r.persona_id&&persById(r.persona_id)?.attivo){$('pPers').value=r.persona_id;$('pAltro').classList.add('hidden');} else {$('pPers').value='__altro';$('pAltro').value=r.persona_nome||'';$('pAltro').classList.remove('hidden');}
-  $('pCL').value=fmtIn(+r.costo_lordo); $('pEx').value=fmtIn(+r.extra); $('pMe').value=fmtIn(+r.merchandising); $('pNote').value=r.note||''; const st=r.stato||'Pagato'; if(![...$('pStato').options].some(o=>o.value===st)) $('pStato').add(new Option(st)); $('pStato').value=st;
+  $('pCL').value=fmtIn(+r.costo_lordo); $('pEx').value=fmtIn(+r.extra); $('pMe').value=fmtIn(+r.merchandising); $('pNote').value=r.note||''; $('pData').value=r.data_pagamento||''; const st=r.stato||'Pagato'; if(![...$('pStato').options].some(o=>o.value===st)) $('pStato').add(new Option(st)); $('pStato').value=st;
   $('pTitle').textContent='Modifica pagamento'; $('pNew').classList.remove('hidden'); $('pDel').classList.remove('hidden'); window.scrollTo({top:0,behavior:'smooth'}); }
 async function pSave(){ const cl=pn($('pCL').value)||0, ex=pn($('pEx').value)||0, me=pn($('pMe').value)||0;
   if([cl,ex,me].some(Number.isNaN)) return toast('Correggi gli importi',true); if(!cl&&!ex&&!me) return toast('Scrivi almeno un importo',true);
   const pv=$('pPers').value; if(!pv) return toast('Scegli la persona',true); let p=pv==='__altro'?null:persById(pv); const nome=p?p.nome:$('pAltro').value.trim(); if(!nome) return toast('Scrivi il nome',true);
   if(!p) p=S.pers.find(x=>x.nome.toLowerCase()===nome.toLowerCase())||null;
-  const row={locale_id:S.loc.id,persona_id:p?p.id:null,persona_nome:nome,mese:$('pMeseF').value+'-01',costo_lordo:r2(cl),extra:r2(ex),merchandising:r2(me),stato:$('pStato').value,note:$('pNote').value.trim()||null};
+  const row={locale_id:S.loc.id,persona_id:p?p.id:null,persona_nome:nome,mese:$('pMeseF').value+'-01',costo_lordo:r2(cl),extra:r2(ex),merchandising:r2(me),stato:$('pStato').value,note:$('pNote').value.trim()||null,data_pagamento:$('pData').value||null};
   const d=S.edit.p?await q(sb.from('reg_personale_mese').update(row).eq('id',S.edit.p.id).select().single()):await q(sb.from('reg_personale_mese').insert(row).select().single());
   S.pm=S.pm.filter(x=>x.id!==d.id).concat(d); toast('Pagamento salvato'); pReset(); pList(); }
 async function pDel(){ const r=S.edit.p; if(!r||!confirm('Eliminare questo pagamento?')) return; await q(sb.from('reg_personale_mese').delete().eq('id',r.id)); S.pm=S.pm.filter(x=>x.id!==r.id); toast('Pagamento eliminato'); pReset(); pList(); }
 function pList(){ const rows=S.pm.filter(x=>inPer(x.mese)).sort((a,b)=>a.mese<b.mese?1:a.mese>b.mese?-1:(a.persona_nome||'').localeCompare(b.persona_nome||''));
   if(!rows.length){ $('pList').innerHTML='<tr><td class="empty">Nessun pagamento nel periodo.</td></tr>'; return; }
   let T=0; $('pList').innerHTML='<tr><th>Persona</th><th>Mese</th><th class="n">Costo lordo</th><th class="n">Extra</th><th class="n">Merch.</th><th class="n">Stato</th></tr>'+rows.map(r=>{ T+=+r.costo_lordo+ +r.extra+ +r.merchandising; const p=persById(r.persona_id);
-    return `<tr class="click" data-id="${r.id}"><td><b>${esc(r.persona_nome)}</b><div class="sub2">${p?p.reparto:'non in elenco'}${r.note?' · '+esc(r.note):''}</div></td><td class="muted">${MESI[+r.mese.slice(5,7)-1].slice(0,3)}</td><td class="n">${+r.costo_lordo?eur(+r.costo_lordo):''}</td><td class="n">${+r.extra?eur(+r.extra):''}</td><td class="n">${+r.merchandising?eur(+r.merchandising):''}</td><td class="n"><span class="chip ${/da pagare/i.test(r.stato||'')?'warn':'neu'}">${esc(r.stato||'')}</span></td></tr>`; }).join('')+`<tr class="sum"><td>Totale</td><td></td><td></td><td></td><td class="n">${eur(T)}</td><td></td></tr>`; }
+    return `<tr class="click" data-id="${r.id}"><td><b>${esc(r.persona_nome)}</b><div class="sub2">${p?p.reparto:'non in elenco'}${r.note?' · '+esc(r.note):''}</div></td><td class="muted">${MESI[+r.mese.slice(5,7)-1].slice(0,3)}${r.data_pagamento?'<div class="sub2">pagato '+dIt(r.data_pagamento)+'</div>':''}</td><td class="n">${+r.costo_lordo?eur(+r.costo_lordo):''}</td><td class="n">${+r.extra?eur(+r.extra):''}</td><td class="n">${+r.merchandising?eur(+r.merchandising):''}</td><td class="n"><span class="chip ${/da pagare/i.test(r.stato||'')?'warn':'neu'}">${esc(r.stato||'')}</span></td></tr>`; }).join('')+`<tr class="sum"><td>Totale</td><td></td><td></td><td></td><td class="n">${eur(T)}</td><td></td></tr>`; }
 
 /* ===== CATERING ===== */
 function pCatering(){
@@ -763,7 +768,7 @@ function pCatering(){
    <label class="f">Importo<input class="in money" id="kLordo" inputmode="decimal" placeholder="0,00"></label>
    <label class="f" title="Se vuoto: importo / 1,10">Imponibile<input class="in money" id="kImp" inputmode="decimal" placeholder="auto"></label>
    <label class="f">Incassata il<input class="in" type="date" id="kInc"></label>
-   <label class="f">Note<input class="in" id="kNote"></label>
+   <label class="f">Note del titolare<input class="in" id="kNote"></label>
    <div class="fbtn"><button class="btn or sm" id="kSave">Salva</button><button class="btn danger sm hidden" id="kDel">✕</button></div></div></div>
   <div class="label" style="margin-top:18px">Fatture di catering</div><div class="card scroll"><table class="t" id="kList"></table></div>`;
   $('kNew').onclick=kReset; $('kSave').onclick=kSave; $('kDel').onclick=kDel;
