@@ -798,8 +798,8 @@ function pPagamenti(){
   <div class="fl" style="grid-template-columns:1.1fr 1fr 1.8fr 1.1fr 1.1fr">
    <label class="f">Mese di riferimento<select class="in" id="pMeseF">${mesi.map(k=>`<option value="${k}">${mLab(k)}</option>`).join('')}</select></label>
    <label class="f">Data del pagamento<input class="in" type="date" id="pData"></label>
-   <label class="f">Persona<select class="in" id="pPers"><option value="">— scegli —</option>${['Cucina','Sala','Bar','Management'].map(r=>{const l=att.filter(p=>p.reparto===r);return l.length?`<optgroup label="${r}">${l.map(p=>`<option value="${p.id}">${esc(p.nome)} · ${TURNO[p.turno||'Entrambi']}</option>`).join('')}</optgroup>`:''}).join('')}<option value="__altro">Altro (scrivi il nome)…</option></select><input class="in hidden" id="pAltro" placeholder="Nome, es. Extra cucina" style="margin-top:4px"></label>
-   <label class="f">Turno<select class="in" id="pTurno"><option value="">come da scheda</option><option value="Pranzo">Solo pranzo</option><option value="Cena">Solo cena</option><option value="Entrambi">Pranzo e cena (50/50)</option></select></label>
+   <label class="f">Persona<select class="in" id="pPers"><option value="">— scegli —</option>${['Cucina','Sala','Bar','Management'].map(r=>{const l=att.filter(p=>p.reparto===r);return l.length?`<optgroup label="${r}">${l.map(p=>`<option value="${p.id}">${esc(p.nome)}</option>`).join('')}</optgroup>`:''}).join('')}<option value="__altro">Altro (scrivi il nome)…</option></select><input class="in hidden" id="pAltro" placeholder="Nome, es. Extra cucina" style="margin-top:4px"></label>
+   <label class="f">Turno<select class="in" id="pTurno"><option value="">— scegli —</option><option value="Pranzo">Solo pranzo</option><option value="Cena">Solo cena</option><option value="Entrambi">Pranzo e cena (50/50)</option></select></label>
    <label class="f">Stato<select class="in" id="pStato"><option>Pagato</option><option>Pagato con bonifico</option><option>Da pagare</option></select></label></div>
   <div class="fl" style="grid-template-columns:1fr 1fr 1fr 2.4fr auto;margin-top:10px">
    <label class="f" title="Dal consulente del lavoro">Costo lordo<input class="in money" id="pCL" inputmode="decimal" placeholder="0,00"></label>
@@ -808,19 +808,19 @@ function pPagamenti(){
    <label class="f">Note del titolare<input class="in" id="pNote"></label>
    <div class="fbtn"><button class="btn or sm" id="pSave">Salva</button><button class="btn danger sm hidden" id="pDel">Elimina</button></div></div><span id="pAltroW" class="hidden"></span></div>
   <div class="label">Pagamenti · ${mLab(S.per)}</div><div class="card scroll"><table class="t" id="pList"></table></div>`;
-  $('pPers').onchange=()=>{ $('pAltro').classList.toggle('hidden',$('pPers').value!=='__altro'); const pp=persById($('pPers').value); $('pTurno').options[0].text=pp?'come da scheda ('+TURNO[pp.turno||'Entrambi']+')':'come da scheda'; };
+  $('pPers').onchange=()=>{ $('pAltro').classList.toggle('hidden',$('pPers').value!=='__altro'); const pp=persById($('pPers').value); if(pp&&!$('pTurno').value) $('pTurno').value=pp.turno||'Entrambi'; };
   $('pNew').onclick=pReset; $('pSave').onclick=pSave; $('pDel').onclick=pDel;
   $('pList').onclick=e=>{ const tr=e.target.closest('tr[data-id]'); if(tr) pEdit(S.pm.find(x=>x.id===tr.dataset.id)); };
   pReset(); pList();
 }
-function pReset(){ S.edit.p=null; ['pCL','pEx','pMe','pNote','pAltro','pData'].forEach(i=>$(i).value=''); $('pPers').value=''; $('pAltro').classList.add('hidden'); $('pStato').value='Pagato'; $('pTurno').value=''; $('pTurno').options[0].text='come da scheda';
+function pReset(){ S.edit.p=null; ['pCL','pEx','pMe','pNote','pAltro','pData'].forEach(i=>$(i).value=''); $('pPers').value=''; $('pAltro').classList.add('hidden'); $('pStato').value='Pagato'; $('pTurno').value='';
   $('pMeseF').value=S.per!=='all'?S.per:iso(new Date()).slice(0,7); $('pTitle').textContent='Nuovo pagamento'; $('pNew').classList.add('hidden'); $('pDel').classList.add('hidden'); }
 function pEdit(r){ S.edit.p=r; $('pMeseF').value=r.mese.slice(0,7); if(r.persona_id&&persById(r.persona_id)?.attivo){$('pPers').value=r.persona_id;$('pAltro').classList.add('hidden');} else {$('pPers').value='__altro';$('pAltro').value=r.persona_nome||'';$('pAltro').classList.remove('hidden');}
-  $('pCL').value=fmtIn(+r.costo_lordo); $('pEx').value=fmtIn(+r.extra); $('pMe').value=fmtIn(+r.merchandising); $('pNote').value=r.note||''; $('pData').value=r.data_pagamento||''; $('pTurno').value=r.turno||''; { const pp=persById(r.persona_id); $('pTurno').options[0].text=pp?'come da scheda ('+TURNO[pp.turno||'Entrambi']+')':'come da scheda'; } const st=r.stato||'Pagato'; if(![...$('pStato').options].some(o=>o.value===st)) $('pStato').add(new Option(st)); $('pStato').value=st;
+  $('pCL').value=fmtIn(+r.costo_lordo); $('pEx').value=fmtIn(+r.extra); $('pMe').value=fmtIn(+r.merchandising); $('pNote').value=r.note||''; $('pData').value=r.data_pagamento||''; { const pp=persById(r.persona_id); $('pTurno').value=r.turno||(pp?pp.turno||'Entrambi':''); } const st=r.stato||'Pagato'; if(![...$('pStato').options].some(o=>o.value===st)) $('pStato').add(new Option(st)); $('pStato').value=st;
   $('pTitle').textContent='Modifica pagamento'; $('pNew').classList.remove('hidden'); $('pDel').classList.remove('hidden'); window.scrollTo({top:0,behavior:'smooth'}); }
 async function pSave(){ const cl=pn($('pCL').value)||0, ex=pn($('pEx').value)||0, me=pn($('pMe').value)||0;
   if([cl,ex,me].some(Number.isNaN)) return toast('Correggi gli importi',true); if(!cl&&!ex&&!me) return toast('Scrivi almeno un importo',true);
-  const pv=$('pPers').value; if(!pv) return toast('Scegli la persona',true); let p=pv==='__altro'?null:persById(pv); const nome=p?p.nome:$('pAltro').value.trim(); if(!nome) return toast('Scrivi il nome',true);
+  const pv=$('pPers').value; if(!pv) return toast('Scegli la persona',true); let p=pv==='__altro'?null:persById(pv); const nome=p?p.nome:$('pAltro').value.trim(); if(!nome) return toast('Scrivi il nome',true); if(!$('pTurno').value) return toast('Scegli il turno: pranzo, cena o entrambi',true);
   if(!p) p=S.pers.find(x=>x.nome.toLowerCase()===nome.toLowerCase())||null;
   const row={locale_id:S.loc.id,persona_id:p?p.id:null,persona_nome:nome,mese:$('pMeseF').value+'-01',costo_lordo:r2(cl),extra:r2(ex),merchandising:r2(me),stato:$('pStato').value,note:$('pNote').value.trim()||null,data_pagamento:$('pData').value||null,turno:$('pTurno').value||null};
   const d=S.edit.p?await q(sb.from('reg_personale_mese').update(row).eq('id',S.edit.p.id).select().single()):await q(sb.from('reg_personale_mese').insert(row).select().single());
