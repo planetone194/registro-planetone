@@ -342,6 +342,7 @@ const giorno=s=>['dom','lun','mar','mer','gio','ven','sab'][new Date(s+'T12:00')
 const mKey=s=>s.slice(0,7);
 const mLab=k=>k==='all'?'Anno '+YEAR:MESI[+k.slice(5)-1]+' '+k.slice(0,4);
 const inPer=d=>S.per==='all'?d.slice(0,4)===String(YEAR):mKey(d)===S.per;
+const TURNO={Pranzo:'solo pranzo',Cena:'solo cena',Entrambi:'pranzo e cena'};
 function toast(m,bad){const t=$('toast');t.textContent=m;t.className='toast'+(bad?' bad':'');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.add('hidden'),2600);}
 function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
 async function q(p){ const r=await p; if(r.error){ toast(r.error.message,true); throw r.error; } return r.data; }
@@ -797,7 +798,7 @@ function pPagamenti(){
   <div class="fl" style="grid-template-columns:1.1fr 1fr 2fr 1.2fr">
    <label class="f">Mese di riferimento<select class="in" id="pMeseF">${mesi.map(k=>`<option value="${k}">${mLab(k)}</option>`).join('')}</select></label>
    <label class="f">Data del pagamento<input class="in" type="date" id="pData"></label>
-   <label class="f">Persona<select class="in" id="pPers"><option value="">— scegli —</option>${['Cucina','Sala','Bar','Management'].map(r=>{const l=att.filter(p=>p.reparto===r);return l.length?`<optgroup label="${r}">${l.map(p=>`<option value="${p.id}">${esc(p.nome)}</option>`).join('')}</optgroup>`:''}).join('')}<option value="__altro">Altro (scrivi il nome)…</option></select><input class="in hidden" id="pAltro" placeholder="Nome, es. Extra cucina" style="margin-top:4px"></label>
+   <label class="f">Persona<select class="in" id="pPers"><option value="">— scegli —</option>${['Cucina','Sala','Bar','Management'].map(r=>{const l=att.filter(p=>p.reparto===r);return l.length?`<optgroup label="${r}">${l.map(p=>`<option value="${p.id}">${esc(p.nome)} · ${TURNO[p.turno||'Entrambi']}</option>`).join('')}</optgroup>`:''}).join('')}<option value="__altro">Altro (scrivi il nome)…</option></select><input class="in hidden" id="pAltro" placeholder="Nome, es. Extra cucina" style="margin-top:4px"></label>
    <label class="f">Stato<select class="in" id="pStato"><option>Pagato</option><option>Pagato con bonifico</option><option>Da pagare</option></select></label></div>
   <div class="fl" style="grid-template-columns:1fr 1fr 1fr 2.4fr auto;margin-top:10px">
    <label class="f" title="Dal consulente del lavoro">Costo lordo<input class="in money" id="pCL" inputmode="decimal" placeholder="0,00"></label>
@@ -827,7 +828,7 @@ async function pDel(){ const r=S.edit.p; if(!r||!confirm('Eliminare questo pagam
 function pList(){ const rows=S.pm.filter(x=>inPer(x.mese)).sort((a,b)=>a.mese<b.mese?1:a.mese>b.mese?-1:(a.persona_nome||'').localeCompare(b.persona_nome||''));
   if(!rows.length){ $('pList').innerHTML='<tr><td class="empty">Nessun pagamento nel periodo.</td></tr>'; return; }
   let T=0; $('pList').innerHTML='<tr><th>Persona</th><th>Mese</th><th class="n">Costo lordo</th><th class="n">Extra</th><th class="n">Merch.</th><th class="n">Stato</th></tr>'+rows.map(r=>{ T+=+r.costo_lordo+ +r.extra+ +r.merchandising; const p=persById(r.persona_id);
-    return `<tr class="click" data-id="${r.id}"><td><b>${esc(r.persona_nome)}</b><div class="sub2">${p?p.reparto:'non in elenco'}${r.note?' · '+esc(r.note):''}</div></td><td class="muted">${MESI[+r.mese.slice(5,7)-1].slice(0,3)}${r.data_pagamento?'<div class="sub2">pagato '+dIt(r.data_pagamento)+'</div>':''}</td><td class="n">${+r.costo_lordo?eur(+r.costo_lordo):''}</td><td class="n">${+r.extra?eur(+r.extra):''}</td><td class="n">${+r.merchandising?eur(+r.merchandising):''}</td><td class="n"><span class="chip ${/da pagare/i.test(r.stato||'')?'warn':'neu'}">${esc(r.stato||'')}</span></td></tr>`; }).join('')+`<tr class="sum"><td>Totale</td><td></td><td></td><td></td><td class="n">${eur(T)}</td><td></td></tr>`; }
+    return `<tr class="click" data-id="${r.id}"><td><b>${esc(r.persona_nome)}</b><div class="sub2">${p?p.reparto+' · '+TURNO[p.turno||'Entrambi']:'non in elenco · diviso sui ricavi'}${r.note?' · '+esc(r.note):''}</div></td><td class="muted">${MESI[+r.mese.slice(5,7)-1].slice(0,3)}${r.data_pagamento?'<div class="sub2">pagato '+dIt(r.data_pagamento)+'</div>':''}</td><td class="n">${+r.costo_lordo?eur(+r.costo_lordo):''}</td><td class="n">${+r.extra?eur(+r.extra):''}</td><td class="n">${+r.merchandising?eur(+r.merchandising):''}</td><td class="n"><span class="chip ${/da pagare/i.test(r.stato||'')?'warn':'neu'}">${esc(r.stato||'')}</span></td></tr>`; }).join('')+`<tr class="sum"><td>Totale</td><td></td><td></td><td></td><td class="n">${eur(T)}</td><td></td></tr>`; }
 
 /* ===== CATERING ===== */
 function pCatering(){
