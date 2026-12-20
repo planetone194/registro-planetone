@@ -301,7 +301,7 @@ table.t{font-size:13px} table.t td{padding:7px 8px} table.t th{padding:7px 8px}
         <button class="nav-sub" data-go="persone">Persone</button>
       </div>
     </div>
-    <div class="foot"><div id="sWho"></div><button id="bOut">Esci</button></div>
+    <div class="foot"><div id="sWho"></div><button id="bPw">Cambia password</button> <button id="bOut">Esci</button><div id="pwBox" class="hidden" style="margin-top:8px;display:grid;gap:6px"><input id="pw1" type="password" placeholder="Nuova password" autocomplete="new-password" style="padding:7px;border-radius:8px;border:0"><input id="pw2" type="password" placeholder="Riscrivila" autocomplete="new-password" style="padding:7px;border-radius:8px;border:0"><button id="pwOk">Salva password</button></div></div>
   </aside>
   <div class="wrap"><div class="page" id="page"></div></div>
 </div>
@@ -367,6 +367,8 @@ $('fLogin').addEventListener('submit',async e=>{ e.preventDefault(); $('lErr').c
   const {error}=await sb.auth.signInWithPassword({email:$('lEmail').value.trim(),password:$('lPwd').value});
   if(error){ $('lErr').textContent='Accesso non riuscito: controlla email e password.'; $('lErr').classList.remove('hidden'); return; } boot(); });
 $('bOut').onclick=async()=>{ await sb.auth.signOut(); location.reload(); };
+$('bPw').onclick=()=>{ $('pwBox').classList.toggle('hidden'); $('pw1').focus(); };
+$('pwOk').onclick=async()=>{ const a=$('pw1').value,b=$('pw2').value; if(a.length<8){toast('Almeno 8 caratteri',1);return;} if(a!==b){toast('Le due password non coincidono',1);return;} const {error}=await sb.auth.updateUser({password:a}); if(error){toast('Errore: '+error.message,1);return;} $('pw1').value=$('pw2').value=''; $('pwBox').classList.add('hidden'); toast('Password cambiata'); };
 $('selLocale').onchange=async e=>{ S.loc=S.locali.find(x=>x.id===e.target.value); localStorage.setItem('p1-reg-locale',S.loc.id); await loadAll(); route(); };
 async function loadAll(){
   $('sLoc').textContent=S.loc.nome; const L=S.loc.id, from=YEAR+'-01-01', to=YEAR+'-12-31';
